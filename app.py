@@ -27,8 +27,8 @@ forceRefresh = False
 def startFireplace():
     if not gpio.isFireplaceOn():
         gpio.setFireplaceOn()
-    if not ecobee.fanHoldActive:
-        ecobee.setFanHold()
+    #if not ecobee.fanHoldActive:
+    #    ecobee.setFanHold()
 
 
 def stopFireplace():
@@ -43,11 +43,11 @@ def checkTemps():
 
     tempDiff = ecobee.getTempDifferential()
 
-    print("tempDiff: {}".format(tempDiff))
-    print("fireplace.isOn(): {}".format(gpio.isFireplaceOn()))
-    print("fireplace.isOff(): {}".format(gpio.isFireplaceOff()))
-    print("tempDiff > {}: {}".format(TEMP_DIFF, tempDiff > TEMP_DIFF))
-    print("tempDiff < -{}: {}".format(TEMP_DIFF, tempDiff < -TEMP_DIFF))
+    # print("tempDiff: {}".format(tempDiff))
+    # print("fireplace.isOn(): {}".format(gpio.isFireplaceOn()))
+    # print("fireplace.isOff(): {}".format(gpio.isFireplaceOff()))
+    # print("tempDiff > {}: {}".format(TEMP_DIFF, tempDiff > TEMP_DIFF))
+    # print("tempDiff < -{}: {}".format(TEMP_DIFF, tempDiff < -TEMP_DIFF))
 
     # Current temperature is greater than desired
     if eventLoopActive and (tempDiff > TEMP_DIFF):
