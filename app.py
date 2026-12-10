@@ -161,18 +161,6 @@ def home():
                            data=data)
 
 
-@app.route("/on")
-def on():
-    startFireplace()
-    return "<p>On</p>"
-
-
-@app.route("/off")
-def off():
-    stopFireplace()
-    return "<p>Off</p>"
-
-
 @app.route("/info")
 def getInfo():
     return ecobee.getInfo()
@@ -212,7 +200,10 @@ def refreshToken():
 @app.route("/control")
 def control():
     return render_template('control.html',
-                           thread_running=eventLoopActive)
+                           thread_running=eventLoopActive,
+                           fireplace_on=gpio.isFireplaceOn(),
+                           fan_hold_active=ecobee.fanHoldActive,
+                           current_override=ecobee.overrideTargetTemp)
 
 
 @app.route("/start", methods=['POST'])
@@ -223,50 +214,39 @@ def start():
 
 @app.route("/stop", methods=['POST'])
 def stop():
+    # Stop the loop and extinguish the fireplace, mirroring the behavior
+    # of the physical button (buttonCallback)
     stopThread()
+    stopFireplace()
     return redirect('/control')
 
 
-@app.route("/override", methods=('GET', 'POST'))
+@app.route("/override", methods=['POST'])
 def override():
     global forceRefresh
-    if request.method == 'POST':
-        override = None
-        try:
-            formVal = request.form['override']
-            override = int(formVal) if formVal else None
-        except Exception as e:
-            print(e)
+    override = None
+    try:
+        formVal = request.form['override']
+        override = int(formVal) if formVal else None
+    except Exception as e:
+        print(e)
 
-        if override:
-            ecobee.setOverrideTargetTemp(override)
-            flash("Set to {}".format(str(override)))
-        else:
-            ecobee.clearOverrideTargetTemp()
-            flash("Cleared")
+    if override:
+        ecobee.setOverrideTargetTemp(override)
+        flash("Set to {}".format(str(override)))
+    else:
+        ecobee.clearOverrideTargetTemp()
+        flash("Cleared")
 
-        savedState = loadState()
-        if override:
-            savedState['overrideTargetTemp'] = override
-        else:
-            savedState.pop('overrideTargetTemp', None)
-        saveState(savedState)
+    savedState = loadState()
+    if override:
+        savedState['overrideTargetTemp'] = override
+    else:
+        savedState.pop('overrideTargetTemp', None)
+    saveState(savedState)
 
-        forceRefresh = True
-
-    return render_template('override.html',
-                           currentOverride=ecobee.overrideTargetTemp)
-
-
-@app.route("/stopoff", methods=('GET', 'POST'))
-def stopoff():
-    global eventLoopActive
-    if request.method == 'POST':
-        stopThread()
-        stopFireplace()
-
-    return render_template('stopoff.html')
-
+    forceRefresh = True
+    return redirect('/control')
 
 
 def onExit(signal, frame):

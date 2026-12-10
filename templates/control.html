@@ -2,9 +2,27 @@
 {% block content -%}
 <h2>Control</h2>
 <p>Thread running: <strong>{{ 'Yes' if thread_running else 'No' }}</strong></p>
+<p>Fireplace: <strong>{{ 'On' if fireplace_on else 'Off' }}</strong></p>
+<p>Fan hold: <strong>{{ 'On' if fan_hold_active else 'Off' }}</strong></p>
+<p>Override target: <strong>{{ current_override or 'None' }}</strong></p>
+
 <form method="post">
   <button type="submit" formaction="/start">Start</button>
   <button type="submit" formaction="/stop">Stop</button>
 </form>
+
+<h2>Override target temp</h2>
+<form method="post" action="/override">
+  <label for="override">Override (in tenths of degrees F, e.g. 710 = 71&deg;F)</label>
+  <br>
+  <input type="number" name="override"
+         placeholder="710"
+         value="{{ current_override }}"></input>
+  <br>
+  <button type="submit">Submit</button>
+</form>
+{% for message in get_flashed_messages() %}
+  <div class="alert">{{ message }}</div>
+{% endfor %}
 <p><a href="/">Back to status</a></p>
 {%- endblock content %}
