@@ -235,7 +235,39 @@ class Ecobee():
 
         return currentTemp - setTemperature
 
+    def __isFanHoldOnThermostat__(self):
+        events = self.getEvents()['thermostatList'][0].get('events', [])
+        return any(event.get('type') == 'hold'
+                   and event.get('running', False)
+                   and event.get('fan') == 'on'
+                   for event in events)
+
+    def syncFanHoldActive(self):
+        """
+        Reconcile the in-memory fanHoldActive flag with the thermostat's
+        actual hold state. If a previous run crashed or the app restarted
+        mid-fireplace, the 'indefinite' hold survives on the thermostat
+        while our flag resets to False. Syncing lets us adopt that hold
+        instead of stacking a duplicate, and clear it when expected.
+        """
+        self.fanHoldActive = self.__isFanHoldOnThermostat__()
+
+    def clearStaleFanHold(self):
+        """
+        Run at app startup: the fireplace pin initializes to off, so any
+        fan hold still live on the thermostat is leftover from a previous
+        run. Errors are swallowed so the app can still boot without auth.
+        """
+        try:
+            self.syncFanHoldActive()
+            if self.fanHoldActive:
+                print("Clearing orphaned fan hold from a previous run")
+                self.resumeProgram()
+        except Exception as e:
+            print("Unable to check for stale fan hold at startup:", e)
+
     def setFanHold(self):
+        self.syncFanHoldActive()
         if self.fanHoldActive:
             return
 
@@ -260,6 +292,7 @@ class Ecobee():
         self.fanHoldActive = True
 
     def resumeProgram(self):
+        self.syncFanHoldActive()
         if not self.fanHoldActive:
             return
 

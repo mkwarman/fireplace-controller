@@ -1,5 +1,6 @@
 import sys
 import time
+import json
 import threading
 import signal
 from gpio import GPIO
@@ -12,12 +13,46 @@ if 'Environment' not in config.sections():
 
 TEMP_CHECK_DELAY_SEC = 180
 TEMP_DIFF = 2
+STATE_FILENAME = 'state.json'
+
+
+def loadState():
+    try:
+        with open(STATE_FILENAME) as stateFile:
+            return json.load(stateFile)
+    except FileNotFoundError:
+        return {}
+    except Exception as e:
+        print("Unable to read state file:", e)
+        return {}
+
+
+def saveState(state):
+    try:
+        with open(STATE_FILENAME, 'w') as stateFile:
+            json.dump(state, stateFile)
+    except Exception as e:
+        print("Unable to write state file:", e)
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = config.get('Environment', 'SecretKey', None)
 task_thread = None
 gpio = GPIO()
 ecobee = Ecobee()
+
+# The fireplace pin initializes to off, so any fan hold still live on the
+# thermostat is leftover from a previous run/crash. Clear it.
+ecobee.clearStaleFanHold()
+
+# Restore persisted override target temp, if any.
+# Deliberately assigns the attribute directly rather than going through
+# ecobee.setOverrideTargetTemp(): this is a restore, not a user-initiated
+# change, so it shouldn't count as one if side effects (logging, fan holds,
+# persistence) are ever added to that setter.
+savedState = loadState()
+if 'overrideTargetTemp' in savedState:
+    ecobee.overrideTargetTemp = savedState['overrideTargetTemp']
+    print("Restored override target temp:", ecobee.overrideTargetTemp)
 
 # Global flags to control the scheduled task
 eventLoopActive = False
@@ -27,8 +62,8 @@ forceRefresh = False
 def startFireplace():
     if not gpio.isFireplaceOn():
         gpio.setFireplaceOn()
-    #if not ecobee.fanHoldActive:
-    #    ecobee.setFanHold()
+    if not ecobee.fanHoldActive:
+        ecobee.setFanHold()
 
 
 def stopFireplace():
@@ -209,6 +244,13 @@ def override():
         else:
             ecobee.clearOverrideTargetTemp()
             flash("Cleared")
+
+        savedState = loadState()
+        if override:
+            savedState['overrideTargetTemp'] = override
+        else:
+            savedState.pop('overrideTargetTemp', None)
+        saveState(savedState)
 
         forceRefresh = True
 
