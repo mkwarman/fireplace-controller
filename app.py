@@ -5,7 +5,7 @@ import signal
 from gpio import GPIO
 from ecobee import Ecobee
 from configuration import config
-from flask import Flask, render_template, request, flash
+from flask import Flask, render_template, request, flash, redirect
 
 if 'Environment' not in config.sections():
     raise Exception("Cannot find config data. Did you setup config.ini?")
@@ -174,16 +174,22 @@ def refreshToken():
     return '<p>{resultText}</p>'.format(resultText=resultText)
 
 
-@app.route("/start")
+@app.route("/control")
+def control():
+    return render_template('control.html',
+                           thread_running=eventLoopActive)
+
+
+@app.route("/start", methods=['POST'])
 def start():
     startThread()
-    return "<p>Thread will start</p>"
+    return redirect('/control')
 
 
-@app.route("/stop")
+@app.route("/stop", methods=['POST'])
 def stop():
     stopThread()
-    return "<p>Thread will stop</p>"
+    return redirect('/control')
 
 
 @app.route("/override", methods=('GET', 'POST'))

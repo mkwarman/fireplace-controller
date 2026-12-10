@@ -1,0 +1,10 @@
+{% extends "base.html" -%}
+{% block content -%}
+<h2>Control</h2>
+<p>Thread running: <strong>{{ 'Yes' if thread_running else 'No' }}</strong></p>
+<form method="post">
+  <button type="submit" formaction="/start">Start</button>
+  <button type="submit" formaction="/stop">Stop</button>
+</form>
+<p><a href="/">Back to status</a></p>
+{%- endblock content %}
